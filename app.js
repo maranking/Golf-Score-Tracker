@@ -11,6 +11,7 @@ const KEYS = {
 };
 const LEGACY_KEY = 'golf-score-tracker';
 const MAX_PLAYERS = 8;
+const DEFAULT_HI = 28;
 const COLORS = ['#2d6a2d', '#1f5f7a', '#8a5a1a', '#5a2d7a', '#a03a3a', '#2d7a6a', '#7a6a1a', '#4a4a8a'];
 
 function load(key, fallback) {
@@ -64,7 +65,7 @@ function seedPresets() {
   if (localStorage.getItem('gst.seeded')) return;
   localStorage.setItem('gst.seeded', '1');
   PRESET_PLAYERS.forEach((name) => {
-    if (!db.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) db.players.push({ id: uid(), name, hi: null });
+    if (!db.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) db.players.push({ id: uid(), name, hi: DEFAULT_HI });
   });
   PRESET_COURSES.forEach((c) => {
     if (!db.courses.some((x) => x.name === c.name && x.tee === c.tee)) db.courses.push({ id: uid(), ...c });
@@ -788,7 +789,7 @@ function playerModal(p, isGuest) {
   openModal(`
     <h2 class="modal-title">${isGuest ? 'Add guest' : p ? 'Edit player' : 'New player'}</h2>
     <label class="field"><span>Name</span><input class="input" id="pf-name" value="${esc(p?.name)}" autocomplete="off" /></label>
-    <label class="field"><span>Handicap Index (HI)</span><input class="input" id="pf-hi" type="number" step="0.1" value="${p?.hi ?? ''}" placeholder="e.g. 18.4 (use a minus for plus handicaps)" /></label>
+    <label class="field"><span>Handicap Index (HI)</span><input class="input" id="pf-hi" type="number" step="0.1" value="${p ? p.hi ?? '' : DEFAULT_HI}" placeholder="e.g. 18.4 (use a minus for plus handicaps)" /></label>
     <div class="modal-actions">
       ${p && !isGuest ? `<button type="button" class="btn btn-danger-ghost" data-action="delete-player" data-id="${p.id}">Delete</button>` : ''}
       <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
