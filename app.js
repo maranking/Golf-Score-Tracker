@@ -50,6 +50,29 @@ const fmtHi = (hi) => (hi === null || hi === undefined || hi === '' ? '–' : (h
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtToPar = (n) => (n === 0 ? 'E' : n > 0 ? '+' + n : String(n));
 
+/* Preset players and courses, added once on first run */
+const PRESET_PLAYERS = ['Guy', 'Dylan', 'Alex'];
+// South Cerney GC, Gloucestershire. Par and SI from the club scorecard; men's rating/slope as listed by 18Birdies.
+const SC_PAR = [4, 4, 4, 4, 4, 3, 4, 3, 5, 3, 4, 4, 4, 4, 3, 5, 3, 5];
+const SC_SI = [17, 6, 11, 14, 5, 10, 2, 15, 3, 13, 4, 16, 7, 1, 18, 12, 9, 8];
+const PRESET_COURSES = [
+  { name: 'South Cerney', tee: 'White', rating: 68.7, slope: 117 },
+  { name: 'South Cerney', tee: 'Yellow', rating: 67.2, slope: 113 },
+].map((c) => ({ ...c, holes: SC_PAR.map((par, i) => ({ par, si: SC_SI[i] })) }));
+
+function seedPresets() {
+  if (localStorage.getItem('gst.seeded')) return;
+  localStorage.setItem('gst.seeded', '1');
+  PRESET_PLAYERS.forEach((name) => {
+    if (!db.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) db.players.push({ id: uid(), name, hi: null });
+  });
+  PRESET_COURSES.forEach((c) => {
+    if (!db.courses.some((x) => x.name === c.name && x.tee === c.tee)) db.courses.push({ id: uid(), ...c });
+  });
+  save('players');
+  save('courses');
+}
+
 /* Carry over a round in progress from the old single-screen version */
 function migrateLegacy() {
   const old = load(LEGACY_KEY, null);
@@ -102,11 +125,13 @@ function calcPlayingHcp(hi, course, nPlayed, allowance) {
 
 /* Shots received on each hole played, allocated by Stroke Index (SI) order among the holes played */
 function strokeAllocation(round, ph) {
-  const n = round.holeNums.length;
-  const order = round.holeNums
+  const planned = round.plannedHoles || round.holeNums;
+  const n = planned.length;
+  const order = planned
     .map((h, i) => ({ i, si: round.course.holes[h - 1].si || 99 }))
     .sort((a, b) => a.si - b.si || a.i - b.i);
-  const res = Array(n).fill(0);
+  const byPlanned = Array(n).fill(0);
+  const res = byPlanned;
   const abs = Math.abs(ph);
   const base = Math.floor(abs / n);
   const extra = abs % n;
@@ -114,7 +139,7 @@ function strokeAllocation(round, ph) {
     if (ph >= 0) res[o.i] = base + (rank < extra ? 1 : 0);
     else res[o.i] = -(base + (rank >= n - extra ? 1 : 0)); // plus handicaps give shots back on the easiest holes
   });
-  return res;
+  return round.holeNums.map((h) => byPlanned[planned.indexOf(h)]);
 }
 
 function stablefordPoints(gross, par, strokes) {
@@ -150,7 +175,9 @@ function scoreClass(gross, par) {
 }
 
 function holesLabel(r) {
-  return { '18': '18 holes', front: 'Front 9', back: 'Back 9', '9': '9 holes' }[r.holesMode] || r.holeNums.length + ' holes';
+  if (r.plannedHoles && r.plannedHoles.length !== r.holeNums.length) return `${r.holeNums.length} of ${r.plannedHoles.length} holes`;
+  const tenth = r.holesMode === '18' && r.holeNums[0] === 10 ? ' (from 10th)' : '';
+  return ({ '18': '18 holes', front: 'Front 9', back: 'Back 9', '9': '9 holes' }[r.holesMode] || r.holeNums.length + ' holes') + tenth;
 }
 
 /* ---------- UI state ---------- */
@@ -189,6 +216,7 @@ function defaultSetup() {
   return {
     courseId,
     holesMode: '18',
+    startTee: 1,
     selected: (db.settings.lastPlayers || []).filter((id) => db.players.some((p) => p.id === id)),
     guests: [],
     allowance: db.settings.allowance ?? 95,
@@ -245,6 +273,11 @@ function renderSetup() {
       <div class="seg">
         ${holeOpts.map(([v, l]) => `<button type="button" class="seg-btn ${s.holesMode === v ? 'active' : ''}" data-action="setup-holes" data-v="${v}">${l}</button>`).join('')}
       </div>
+      ${s.holesMode === '18' ? `
+      <div class="seg">
+        <button type="button" class="seg-btn ${s.startTee !== 10 ? 'active' : ''}" data-action="setup-tee" data-v="1">Start on 1st</button>
+        <button type="button" class="seg-btn ${s.startTee === 10 ? 'active' : ''}" data-action="setup-tee" data-v="10">Start on 10th</button>
+      </div>` : ''}
     </section>
 
     <section class="card">
@@ -272,7 +305,8 @@ function startRound() {
   const snap = course
     ? { name: course.name, tee: course.tee || '', rating: course.rating, slope: course.slope, holes: course.holes.map((h) => ({ ...h })) }
     : genericCourse();
-  const holeNums = s.holesMode === 'front' ? range(1, 9) : s.holesMode === 'back' ? range(10, 18) : range(1, snap.holes.length);
+  let holeNums = s.holesMode === 'front' ? range(1, 9) : s.holesMode === 'back' ? range(10, 18) : range(1, snap.holes.length);
+  if (s.holesMode === '18' && s.startTee === 10) holeNums = [...range(10, 18), ...range(1, 9)];
   const chosen = [
     ...s.selected.map((id) => db.players.find((p) => p.id === id)).filter(Boolean).map((p) => ({ pid: p.id, name: p.name, hi: p.hi })),
     ...s.guests.map((g) => ({ pid: null, name: g.name, hi: g.hi })),
@@ -351,12 +385,12 @@ function renderHole() {
       <button type="button" class="hero-nav" data-action="goto-hole" data-i="${k + 1}" ${k === r.holeNums.length - 1 ? 'disabled' : ''} aria-label="Next hole">›</button>
     </section>
     <section class="prows">${rows}</section>
-    <p class="hint">Tip: the first tap of + enters par, then adjust.</p>
+    <p class="hint">Tip: the first tap of + enters par, then adjust. You can finish after any number of holes.</p>
     <div class="action-grid">
       <button type="button" class="btn btn-ghost" data-action="play-mode" data-v="card">Scorecard</button>
       <button type="button" class="btn btn-ghost" data-action="edit-hcps">Handicaps</button>
       <button type="button" class="btn btn-primary" data-action="finish-round">Finish round</button>
-      <button type="button" class="btn btn-danger-ghost" data-action="abandon-round">Abandon</button>
+      <button type="button" class="btn btn-danger-ghost" data-action="abandon-round">Abandon (discard)</button>
     </div>
   `;
 }
@@ -393,8 +427,12 @@ function scorecardTable(r, clickable) {
     return `<tr class="${cls}"><th>${label}</th><td>${par}</td>${showPts ? '<td></td>' : ''}${cells}</tr>`;
   };
 
+  const ks = range(0, n - 1).sort((a, b) => r.holeNums[a] - r.holeNums[b]);
+  const outKs = ks.filter((k) => r.holeNums[k] <= 9);
+  const inKs = ks.filter((k) => r.holeNums[k] >= 10);
+  const split = outKs.length && inKs.length;
   let body = '';
-  for (let k = 0; k < n; k++) {
+  for (const k of ks) {
     const hn = r.holeNums[k];
     const hole = r.course.holes[hn - 1];
     const cells = sums
@@ -404,9 +442,9 @@ function scorecardTable(r, clickable) {
       })
       .join('');
     body += `<tr ${clickable ? `data-action="goto-hole-card" data-i="${k}"` : ''}><th>${hn}</th><td>${hole.par}</td>${showPts ? `<td class="muted">${hole.si}</td>` : ''}${cells}</tr>`;
-    if (n === 18 && k === 8) body += totalRow('Out', range(0, 8), 'sub');
+    if (split && k === outKs[outKs.length - 1]) body += totalRow('Out', outKs, 'sub');
   }
-  if (n === 18) body += totalRow('In', range(9, 17), 'sub');
+  if (split) body += totalRow('In', inKs, 'sub');
   body += totalRow('Total', range(0, n - 1), 'total');
 
   const head = r.players.map((p) => `<th style="--pc:${p.color}" class="pcol">${esc(p.name)}<small>PH ${p.ph}</small></th>`).join('');
@@ -455,8 +493,19 @@ function editHandicapsModal() {
 
 function finishRound() {
   const r = db.round;
-  const missing = r.scores.some((s) => s.some((g) => g === 0));
-  if (!confirm(missing ? 'Some holes have no score. Finish and save the round anyway?' : 'Finish and save this round?')) return;
+  const played = r.holeNums.map((_, k) => k).filter((k) => r.scores.some((s) => s[k] > 0));
+  if (!played.length) return alert('No scores entered yet. Use Abandon to throw this round away.');
+  const n = r.holeNums.length;
+  const gaps = played.some((k) => r.scores.some((s) => !s[k]));
+  let msg = 'Finish and save this round?';
+  if (played.length < n) msg = `Finish after ${played.length} of ${n} holes? Holes nobody played are left off the card.`;
+  else if (gaps) msg = 'Some players have holes with no score. Finish and save anyway?';
+  if (!confirm(msg)) return;
+  if (played.length < n) {
+    r.plannedHoles = r.holeNums.slice();
+    r.holeNums = played.map((k) => r.holeNums[k]);
+    r.scores = r.scores.map((s) => played.map((k) => s[k]));
+  }
   r.finishedAt = new Date().toISOString();
   delete r.cur;
   db.history.push(r);
@@ -853,6 +902,7 @@ const actions = {
 
   // setup
   'setup-holes': (d) => { ui.setup.holesMode = d.v; render(); },
+  'setup-tee': (d) => { ui.setup.startTee = +d.v; render(); },
   'add-guest': () => {
     if (ui.setup.selected.length + ui.setup.guests.length >= MAX_PLAYERS) return alert(`Up to ${MAX_PLAYERS} players per round.`);
     playerModal(null, true);
@@ -1031,4 +1081,5 @@ if ('serviceWorker' in navigator) {
 }
 
 migrateLegacy();
+seedPresets();
 render();
