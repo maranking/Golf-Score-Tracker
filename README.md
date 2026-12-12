@@ -4,11 +4,15 @@ A simple, installable app to track how many shots you take on each hole during a
 
 ## Features
 
-- **18 holes** — One card per hole with big **+** and **−** buttons so you can tap quickly between shots.
-- **Running total** — Total strokes at the top.
-- **Saves automatically** — Scores are stored on your device so you can close the app and come back.
-- **New round** — Clear all scores and start a fresh round when you’re done.
-- **Works offline** — Install it once; it works without internet on the course.
+- **Hole-by-hole scoring** — One hole at a time with big **+** / **−** buttons for every player. The first tap enters par, then adjust. Swipe along the hole strip to jump to any hole.
+- **Stableford scoring** — Points per hole and running totals, using each player's playing handicap and the hole's Stroke Index (SI). Shots received are shown as dots next to the player's name.
+- **Handicaps** — Playing handicap worked out with the World Handicap System (WHS): Handicap Index (HI) × Slope ÷ 113 + (Course Rating − Par), times the handicap allowance (95% by default). Can be changed per round.
+- **Saved courses** — Enter a course once (par and SI for each hole, plus optional tees, rating and slope). Play all 18, the front 9 or the back 9.
+- **Preset players** — Keep a list of the people you play with and their HI, and tick them when starting a round. Guests can be added for a single round.
+- **Scorecard** — Full card view with Out / In / Total, birdies and bogeys coloured.
+- **History and stats** — Finished rounds are saved. Compare players (average and best points and gross), see each player's trend over time, average score on par 3s, 4s and 5s, and scoring spread. Filter by course and by 9 or 18 holes.
+- **Export and backup** — Email or download a round as CSV, export every round as one CSV, and back up / restore all data as a file (handy when changing phone).
+- **Works offline** — Install it once; it works without internet on the course. Everything is stored on the phone.
 - **Installable** — Use “Add to Home screen” on Android to open it like an app from your launcher.
 
 ## Install on your Android phone

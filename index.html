@@ -2,80 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#1a3c1a" />
-  <meta name="description" content="Track your shots per hole on the golf course" />
+  <meta name="description" content="Golf scorecard with Stableford scoring, saved courses, players and round history" />
   <title>Golf Score Tracker</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app" id="app" data-player="0">
-    <header class="header header-player-0" id="header">
-      <div class="player-switcher">
-        <button type="button" id="player-prev" class="player-arrow" aria-label="Previous player">‹</button>
-        <span id="player-label" class="player-label">Player 1</span>
-        <button type="button" id="player-next" class="player-arrow" aria-label="Next player">›</button>
-      </div>
-      <h1>Golf Score</h1>
-      <div class="total-row">
-        <span class="total-label">Total</span>
-        <span id="total" class="total-value">0</span>
-      </div>
-      <div class="header-actions">
-        <button type="button" id="configure-round" class="btn btn-secondary">Configure round</button>
-        <button type="button" id="new-round" class="btn btn-secondary">New round</button>
-      </div>
+  <div class="app" id="app">
+    <header class="topbar">
+      <h1 id="view-title">Golf Score</h1>
     </header>
 
-    <main class="holes">
-      <div id="holes-list" class="holes-list"></div>
-      <section class="export" aria-label="Export scores">
-        <h2 class="export-title">Export to email</h2>
-        <label for="export-email" class="export-label">Email address</label>
-        <input type="email" id="export-email" class="export-input" placeholder="you@example.com" />
-        <div class="export-actions">
-          <button type="button" id="email-csv" class="btn btn-export">Email CSV</button>
-          <button type="button" id="download-csv" class="btn btn-export btn-export-secondary">Download CSV</button>
-        </div>
-      </section>
-    </main>
+    <main id="view" class="view"></main>
+
+    <nav class="tabbar" aria-label="Sections">
+      <button type="button" class="tab" data-action="tab" data-tab="play"><span class="tab-icon">⛳</span>Play</button>
+      <button type="button" class="tab" data-action="tab" data-tab="history"><span class="tab-icon">📈</span>History</button>
+      <button type="button" class="tab" data-action="tab" data-tab="players"><span class="tab-icon">👥</span>Players</button>
+      <button type="button" class="tab" data-action="tab" data-tab="courses"><span class="tab-icon">🗺️</span>Courses</button>
+    </nav>
   </div>
 
-  <div id="config-modal" class="config-modal" role="dialog" aria-labelledby="config-title" aria-modal="true">
-    <div id="config-backdrop" class="config-backdrop"></div>
-    <div class="config-dialog">
-      <h2 id="config-title" class="config-title">Configure round</h2>
-      <div class="config-field">
-        <label for="config-holes" class="config-label">Holes</label>
-        <select id="config-holes" class="config-select">
-          <option value="9">9</option>
-          <option value="18">18</option>
-        </select>
-      </div>
-      <div class="config-field">
-        <label for="config-players" class="config-label">Number of players</label>
-        <select id="config-players" class="config-select">
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5">5</option>
-          <option value="6">6</option>
-          <option value="7">7</option>
-          <option value="8">8</option>
-        </select>
-      </div>
-      <div class="config-field">
-        <span class="config-label">Player names</span>
-        <div id="config-player-names" class="config-names"></div>
-      </div>
-      <div class="config-actions">
-        <button type="button" id="config-cancel" class="btn btn-export-secondary">Cancel</button>
-        <button type="button" id="config-save" class="btn btn-export">Save</button>
-      </div>
-    </div>
+  <div id="modal" class="modal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-action="close-modal"></div>
+    <div class="modal-dialog" id="modal-body"></div>
   </div>
+
+  <input type="file" id="restore-file" accept="application/json,.json" hidden />
 
   <script src="app.js"></script>
 </body>
