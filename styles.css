@@ -375,6 +375,24 @@ button {
 .prow-pts b { display: block; font-size: 1.3rem; }
 .prow-pts small { font-size: 0.7rem; color: var(--muted); }
 
+/* Running leaderboard */
+.board {
+  background: var(--green-dark);
+  color: var(--cream);
+  border-radius: 14px;
+  padding: 0.5rem 0.6rem 0.4rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.board table { width: 100%; border-collapse: collapse; }
+.board th, .board td { padding: 0.3rem 0.35rem; text-align: center; }
+.board thead th { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.75; }
+.board tbody th { text-align: left; border-left: 5px solid var(--pc); padding-left: 0.5rem; white-space: nowrap; }
+.board tbody tr + tr th, .board tbody tr + tr td { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.board td b { font-size: 1.25rem; }
+.board td small { margin-left: 4px; font-size: 0.75rem; opacity: 0.8; }
+.board-foot { font-size: 0.72rem; opacity: 0.7; text-align: center; padding-top: 0.2rem; }
+
 /* Score colours (birdie/par/bogey shading) */
 .s-eagle { color: #fff; background: var(--eagle); }
 .s-birdie { color: #fff; background: var(--birdie); }

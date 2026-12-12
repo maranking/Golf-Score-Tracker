@@ -165,6 +165,49 @@ function playerSummary(r, pi) {
   };
 }
 
+/* Holes won outright: best Stableford points on the hole (net), or lowest strokes in a quick round. Ties are halved. */
+function holesWon(r) {
+  const won = r.players.map(() => 0);
+  if (r.players.length < 2) return won;
+  const sums = r.players.map((_, pi) => playerSummary(r, pi));
+  r.holeNums.forEach((_, k) => {
+    const hs = sums.map((sm) => sm.perHole[k]);
+    if (hs.some((h) => !h.gross)) return;
+    const vals = hs.map((h) => (r.course.generic ? -h.gross : h.pts));
+    const best = Math.max(...vals);
+    if (vals.filter((v) => v === best).length === 1) won[vals.indexOf(best)]++;
+  });
+  return won;
+}
+
+function leaderboard(r) {
+  const showPts = !r.course.generic;
+  const won = holesWon(r);
+  const multi = r.players.length > 1;
+  const rows = r.players
+    .map((p, pi) => ({ p, sm: playerSummary(r, pi), won: won[pi] }))
+    .sort((a, b) => (showPts ? b.sm.pts - a.sm.pts : 0) || (a.sm.played && b.sm.played ? a.sm.toPar - b.sm.toPar : 0) || b.won - a.won);
+  const holesDone = r.holeNums.filter((_, k) => r.scores.every((s) => s[k] > 0)).length;
+  return `
+    <section class="board">
+      <table>
+        <thead><tr><th>Player</th><th>Shots</th>${showPts ? '<th>Points</th>' : ''}${multi ? '<th>Won</th>' : ''}</tr></thead>
+        <tbody>
+          ${rows
+            .map(({ p, sm, won: w }) => `
+            <tr style="--pc:${p.color}">
+              <th>${esc(p.name)}</th>
+              <td><b>${sm.gross || '–'}</b>${sm.played ? `<small>${fmtToPar(sm.toPar)}</small>` : ''}</td>
+              ${showPts ? `<td><b>${sm.pts}</b></td>` : ''}
+              ${multi ? `<td><b>${w}</b></td>` : ''}
+            </tr>`)
+            .join('')}
+        </tbody>
+      </table>
+      <div class="board-foot">Thru ${holesDone} of ${r.holeNums.length}${multi ? ` · holes won on ${showPts ? 'Stableford points' : 'fewest shots'}, ties halved` : ''}</div>
+    </section>`;
+}
+
 function scoreClass(gross, par) {
   if (!gross) return '';
   const d = gross - par;
@@ -362,7 +405,7 @@ function renderHole() {
       <div class="prow" style="--pc:${p.color}">
         <div class="prow-info">
           <div class="prow-name">${esc(p.name)}${dots ? ` <span class="shots" title="Shots received">${dots}</span>` : ''}</div>
-          <div class="prow-sub">${showPts ? `${sm.pts} pts · ` : ''}${sm.played ? `${sm.gross} (${fmtToPar(sm.toPar)})` : 'No score yet'}</div>
+          <div class="prow-sub">${showPts ? (h.strokes > 0 ? `Gets ${h.strokes} shot${h.strokes > 1 ? 's' : ''}` : h.strokes < 0 ? `Gives ${-h.strokes} shot${h.strokes < -1 ? 's' : ''}` : 'No shots') : '&nbsp;'}</div>
         </div>
         <div class="stepper">
           <button type="button" class="step-btn" data-action="score" data-p="${pi}" data-d="-1" aria-label="One less shot for ${esc(p.name)}">−</button>
@@ -386,6 +429,7 @@ function renderHole() {
       <button type="button" class="hero-nav" data-action="goto-hole" data-i="${k + 1}" ${k === r.holeNums.length - 1 ? 'disabled' : ''} aria-label="Next hole">›</button>
     </section>
     <section class="prows">${rows}</section>
+    ${leaderboard(r)}
     <p class="hint">Tip: the first tap of + enters par, then adjust. You can finish after any number of holes.</p>
     <div class="action-grid">
       <button type="button" class="btn btn-ghost" data-action="play-mode" data-v="card">Scorecard</button>
@@ -402,6 +446,7 @@ function renderRoundCard() {
       <button type="button" class="seg-btn" data-action="play-mode" data-v="hole">Hole view</button>
       <button type="button" class="seg-btn active">Scorecard</button>
     </div>
+    ${leaderboard(db.round)}
     ${scorecardTable(db.round, true)}
     <div class="action-grid">
       <button type="button" class="btn btn-ghost" data-action="edit-hcps">Handicaps</button>
@@ -536,10 +581,11 @@ function renderRoundList() {
     ? rounds
         .map((r) => {
           const showPts = !r.course.generic;
+          const won = holesWon(r);
           const players = r.players
             .map((p, pi) => {
               const sm = playerSummary(r, pi);
-              return `<span class="chip" style="--pc:${p.color}">${esc(p.name)} <b>${sm.gross}</b>${showPts ? ` · ${sm.pts} pts` : ''}</span>`;
+              return `<span class="chip" style="--pc:${p.color}">${esc(p.name)} <b>${sm.gross}</b>${showPts ? ` · ${sm.pts} pts` : ''}${r.players.length > 1 ? ` · won ${won[pi]}` : ''}</span>`;
             })
             .join('');
           return `
@@ -572,6 +618,7 @@ function openRoundDetail(id) {
   openModal(`
     <h2 class="modal-title">${esc(r.course.name)}</h2>
     <p class="muted">${fmtDate(r.date)} · ${holesLabel(r)}${r.course.tee ? ' · ' + esc(r.course.tee) + ' tees' : ''}</p>
+    ${leaderboard(r)}
     ${scorecardTable(r, false)}
     <label class="field">
       <span>Email to</span>
@@ -962,7 +1009,7 @@ const actions = {
     save('settings');
     const lines = r.players.map((p, pi) => {
       const sm = playerSummary(r, pi);
-      return `${p.name}: ${sm.gross} strokes${r.course.generic ? '' : `, ${sm.pts} Stableford points`}`;
+      return `${p.name}: ${sm.gross} strokes${r.course.generic ? '' : `, ${sm.pts} Stableford points`}${r.players.length > 1 ? `, ${holesWon(r)[pi]} holes won` : ''}`;
     });
     const body = `${r.course.name}, ${fmtDate(r.date)} (${holesLabel(r)})\n\n${lines.join('\n')}\n\n${toCsv(roundCsv(r))}`;
     window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Golf round: ' + r.course.name)}&body=${encodeURIComponent(body)}`;
