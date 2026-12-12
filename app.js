@@ -409,7 +409,9 @@ function renderHole() {
         </div>
         <div class="stepper">
           <button type="button" class="step-btn" data-action="score" data-p="${pi}" data-d="-1" aria-label="One less shot for ${esc(p.name)}">−</button>
-          <span class="step-val ${scoreClass(h.gross, h.par)}">${h.gross || '–'}</span>
+          ${h.gross
+            ? `<button type="button" class="step-val ${scoreClass(h.gross, h.par)}" data-action="clear-score" data-p="${pi}" aria-label="${h.gross} shots entered for ${esc(p.name)}; hold to clear">${h.gross}</button>`
+            : `<button type="button" class="step-val provisional" data-action="score" data-p="${pi}" data-d="0" aria-label="Accept ${h.par + h.strokes} for ${esc(p.name)}">${h.par + h.strokes}</button>`}
           <button type="button" class="step-btn" data-action="score" data-p="${pi}" data-d="1" aria-label="One more shot for ${esc(p.name)}">+</button>
         </div>
         ${showPts ? `<div class="prow-pts"><b>${h.pts ?? '–'}</b><small>pts</small></div>` : ''}
@@ -430,7 +432,7 @@ function renderHole() {
     </section>
     <section class="prows">${rows}</section>
     ${leaderboard(r)}
-    <p class="hint">Tip: the first tap of + enters par, then adjust. You can finish after any number of holes.</p>
+    <p class="hint">Grey numbers are net par (par + shots) and don't count yet. Tap the number to accept it, or use − / + to enter a different score. Long-press an entered score to clear it.</p>
     <div class="action-grid">
       <button type="button" class="btn btn-ghost" data-action="play-mode" data-v="card">Scorecard</button>
       <button type="button" class="btn btn-ghost" data-action="edit-hcps">Handicaps</button>
@@ -506,14 +508,14 @@ function scorecardTable(r, clickable) {
   `;
 }
 
+/* Unentered holes show net par (par + shots received) in grey; tapping it accepts it, − / + enter one less / more. */
 function adjustScore(pi, delta) {
   const r = db.round;
   const k = r.cur;
   const par = r.course.holes[r.holeNums[k] - 1].par;
-  let g = r.scores[pi][k];
-  if (g === 0) g = delta > 0 ? par : par - 1;
-  else g += delta;
-  r.scores[pi][k] = Math.max(0, Math.min(20, g));
+  const netPar = par + strokeAllocation(r, r.players[pi].ph || 0)[k];
+  const g = r.scores[pi][k] || netPar;
+  r.scores[pi][k] = Math.max(1, Math.min(20, g + delta));
   save('round');
   render();
 }
@@ -960,6 +962,7 @@ const actions = {
 
   // round
   score: (d) => adjustScore(+d.p, +d.d),
+  'clear-score': () => {},
   'goto-hole': (d) => {
     const i = +d.i;
     if (i < 0 || i >= db.round.holeNums.length) return;
@@ -1105,6 +1108,26 @@ document.addEventListener('click', (e) => {
   const fn = actions[el.dataset.action];
   if (fn) fn(el.dataset, el);
 });
+
+/* Long-press an entered score to clear it back to unentered */
+let pressTimer = null;
+function clearScore(el) {
+  const pi = +el.dataset.p;
+  if (!db.round || db.round.scores[pi][db.round.cur] === 0) return;
+  db.round.scores[pi][db.round.cur] = 0;
+  save('round');
+  if (navigator.vibrate) navigator.vibrate(30);
+  render();
+}
+document.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('[data-action="clear-score"]');
+  if (el) { e.preventDefault(); clearTimeout(pressTimer); clearScore(el); }
+});
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-action="clear-score"]');
+  if (el) pressTimer = setTimeout(() => clearScore(el), 650);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => document.addEventListener(t, () => clearTimeout(pressTimer)));
 
 document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-change]');

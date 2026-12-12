@@ -371,6 +371,9 @@ button {
   border-radius: 50%;
 }
 
+.step-val { border: none; background: transparent; padding: 0; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.step-val.provisional { color: #b5ada0; font-weight: 600; border: 2px dashed #cfc6b6; }
+
 .prow-pts { text-align: center; min-width: 36px; }
 .prow-pts b { display: block; font-size: 1.3rem; }
 .prow-pts small { font-size: 0.7rem; color: var(--muted); }

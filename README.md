@@ -4,7 +4,7 @@ A simple, installable app to track how many shots you take on each hole during a
 
 ## Features
 
-- **Hole-by-hole scoring** — One hole at a time with big **+** / **−** buttons for every player. The first tap enters par, then adjust. Swipe along the hole strip to jump to any hole.
+- **Hole-by-hole scoring** — One hole at a time with big **+** / **−** buttons for every player. Each hole starts with every player's net par (par + shots received) shown in grey; tap it to accept, or use − / + to enter a different score. Only entered scores count towards the totals. Long-press an entered score to clear it. Swipe along the hole strip to jump to any hole.
 - **Stableford scoring** — Points per hole and running totals, using each player's playing handicap and the hole's Stroke Index (SI). Shots received are shown as dots next to the player's name.
 - **Handicaps** — Playing handicap worked out with the World Handicap System (WHS): Handicap Index (HI) × Slope ÷ 113 + (Course Rating − Par), times the handicap allowance (95% by default). Can be changed per round.
 - **Saved courses** — Comes with South Cerney (White and Yellow tees) built in. Enter a course once (par and SI for each hole, plus optional tees, rating and slope). play all 18 (starting on the 1st or 10th tee), the front 9 or the back 9. A round can be finished after any number of holes.
