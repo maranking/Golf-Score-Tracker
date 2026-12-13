@@ -9,7 +9,7 @@ A simple, installable app to track how many shots you take on each hole during a
 - **Handicaps** — Playing handicap worked out with the World Handicap System (WHS): Handicap Index (HI) × Slope ÷ 113 + (Course Rating − Par), times the handicap allowance (95% by default). Can be changed per round.
 - **Saved courses** — Comes with South Cerney (White and Yellow tees) built in. Enter a course once (par and SI for each hole, plus optional tees, rating and slope). play all 18 (starting on the 1st or 10th tee), the front 9 or the back 9. A round can be finished after any number of holes.
 - **Preset players** — Starts with Guy, Dylan and Alex (Handicap Index 28 until changed; new players also default to 28). Keep a list of the people you play with and their HI, and tick them when starting a round. Guests can be added for a single round.
-- **Running leaderboard** — Shots (and to par), Stableford points and holes won for every player, updated as you score. Holes are won on Stableford points (net); ties are halved.
+- **Running leaderboard** — Shots (and to par), Stableford points and holes won for every player, updated as you score. Holes are won on net strokes (strokes minus shots received), as in match play; ties are halved.
 - **Scorecard** — Full card view with Out / In / Total, birdies and bogeys coloured.
 - **History and stats** — Finished rounds are saved. Compare players (average and best points and gross), see each player's trend over time, average score on par 3s, 4s and 5s, and scoring spread. Filter by course and by 9 or 18 holes.
 - **Export and backup** — Email or download a round as CSV, export every round as one CSV, and back up / restore all data as a file (handy when changing phone).

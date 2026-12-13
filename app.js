@@ -165,7 +165,8 @@ function playerSummary(r, pi) {
   };
 }
 
-/* Holes won outright: best Stableford points on the hole (net), or lowest strokes in a quick round. Ties are halved. */
+/* Holes won outright on lowest net strokes (strokes minus shots received), like match play; lowest strokes in a quick round.
+   Not Stableford points, because those stop at 0 and would tie a 12 with an 8. Ties are halved. */
 function holesWon(r) {
   const won = r.players.map(() => 0);
   if (r.players.length < 2) return won;
@@ -173,7 +174,7 @@ function holesWon(r) {
   r.holeNums.forEach((_, k) => {
     const hs = sums.map((sm) => sm.perHole[k]);
     if (hs.some((h) => !h.gross)) return;
-    const vals = hs.map((h) => (r.course.generic ? -h.gross : h.pts));
+    const vals = hs.map((h) => -(h.gross - (r.course.generic ? 0 : h.strokes)));
     const best = Math.max(...vals);
     if (vals.filter((v) => v === best).length === 1) won[vals.indexOf(best)]++;
   });
@@ -204,7 +205,7 @@ function leaderboard(r) {
             .join('')}
         </tbody>
       </table>
-      <div class="board-foot">Thru ${holesDone} of ${r.holeNums.length}${multi ? ` · holes won on ${showPts ? 'Stableford points' : 'fewest shots'}, ties halved` : ''}</div>
+      <div class="board-foot">Thru ${holesDone} of ${r.holeNums.length}${multi ? ` · holes won on ${showPts ? 'net strokes' : 'fewest shots'}, ties halved` : ''}</div>
     </section>`;
 }
 
