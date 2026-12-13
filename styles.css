@@ -171,6 +171,7 @@ button {
 .btn-ghost { background: transparent; border-color: var(--green-mid); color: var(--green-mid); }
 .btn-danger-ghost { background: transparent; border-color: var(--danger); color: var(--danger); }
 .btn-block { width: 100%; margin-top: 0.5rem; }
+.btn-span { grid-column: 1 / -1; }
 
 .link-btn {
   border: none;

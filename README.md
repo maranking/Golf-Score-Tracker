@@ -12,6 +12,7 @@ A simple, installable app to track how many shots you take on each hole during a
 - **Running leaderboard** — Shots (and to par), Stableford points and holes won for every player, updated as you score. Holes are won on net strokes (strokes minus shots received), as in match play; ties are halved.
 - **Scorecard** — Full card view with Out / In / Total, birdies and bogeys coloured.
 - **History and stats** — Finished rounds are saved. Compare players (average and best points and gross), see each player's trend over time, average score on par 3s, 4s and 5s, and scoring spread. Filter by course and by 9 or 18 holes.
+- **Share rounds** — Whoever scored taps “Share round with the group” on a finished round and sends the link (WhatsApp, text, etc.). Tapping the link adds the round to that person's history, so everyone keeps the same record whoever scores. No accounts or server needed.
 - **Export and backup** — Email or download a round as CSV, export every round as one CSV, and back up / restore all data as a file (handy when changing phone).
 - **Works offline** — Install it once; it works without internet on the course. Everything is stored on the phone.
 - **Installable** — Use “Add to Home screen” on Android to open it like an app from your launcher.

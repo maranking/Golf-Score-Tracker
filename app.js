@@ -628,10 +628,11 @@ function openRoundDetail(id) {
       <input class="input" type="email" id="email-to" placeholder="you@example.com" value="${esc(db.settings.email)}" />
     </label>
     <div class="action-grid">
+      <button type="button" class="btn btn-primary btn-span" data-action="share-round" data-id="${r.id}">Share round with the group</button>
       <button type="button" class="btn btn-ghost" data-action="email-round" data-id="${r.id}">Email CSV</button>
       <button type="button" class="btn btn-ghost" data-action="download-round" data-id="${r.id}">Download CSV</button>
       <button type="button" class="btn btn-danger-ghost" data-action="delete-round" data-id="${r.id}">Delete round</button>
-      <button type="button" class="btn btn-primary" data-action="close-modal">Close</button>
+      <button type="button" class="btn btn-ghost" data-action="close-modal">Close</button>
     </div>
   `);
 }
@@ -818,6 +819,98 @@ function restoreBackup(file) {
   reader.readAsText(file);
 }
 
+/* ---------- Sharing rounds by link ----------
+   The round is packed into the link itself (after #r=), so no server is needed. */
+
+async function packRound(r) {
+  const data = {
+    v: 1, id: r.id, d: r.date, f: r.finishedAt,
+    c: { n: r.course.name, t: r.course.tee || '', r: r.course.rating ?? null, s: r.course.slope ?? null, g: r.course.generic ? 1 : 0,
+         h: r.course.holes.map((h) => [h.par, h.si]) },
+    m: r.holesMode, hn: r.holeNums, pl: r.plannedHoles || null, a: r.allowance,
+    p: r.players.map((p) => [p.name, p.hi ?? null, p.ph]),
+    s: r.scores,
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let out = 'j', buf = bytes;
+  if (window.CompressionStream) {
+    buf = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    out = 'z';
+  }
+  let bin = '';
+  buf.forEach((b) => (bin += String.fromCharCode(b)));
+  return out + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function unpackRound(code) {
+  const kind = code[0];
+  const b64 = code.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+  let bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (kind === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  const d = JSON.parse(new TextDecoder().decode(bytes));
+  const course = { name: d.c.n, tee: d.c.t, rating: d.c.r, slope: d.c.s, holes: d.c.h.map(([par, si]) => ({ par, si })) };
+  if (d.c.g) course.generic = true;
+  const local = db.courses.find((c) => c.name === course.name && (c.tee || '') === course.tee);
+  const r = {
+    id: d.id, date: d.d, finishedAt: d.f, courseId: local?.id || null, course,
+    holesMode: d.m, holeNums: d.hn, allowance: d.a,
+    players: d.p.map(([name, hi, ph], i) => ({
+      pid: db.players.find((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase())?.id || null,
+      name, hi, ph, color: COLORS[i % COLORS.length],
+    })),
+    scores: d.s,
+  };
+  if (d.pl) r.plannedHoles = d.pl;
+  return r;
+}
+
+async function shareRound(id) {
+  const r = db.history.find((x) => x.id === id);
+  if (!r) return;
+  const url = location.origin + location.pathname + '#r=' + (await packRound(r));
+  const lines = r.players.map((p, pi) => {
+    const sm = playerSummary(r, pi);
+    return `${p.name} ${sm.gross}${r.course.generic ? '' : ` (${sm.pts} pts)`}`;
+  });
+  const text = `⛳ ${r.course.name}, ${fmtDate(r.date)}\n${lines.join(', ')}\nTap to add it to your Golf Score history:`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Golf round', text, url }); } catch (_) { /* cancelled */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    alert('Link copied. Paste it into WhatsApp or a text message.');
+  } catch (_) {
+    prompt('Copy this link and send it:', url);
+  }
+}
+
+async function importFromLink() {
+  const m = location.hash.match(/^#r=([\w-]+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  let r;
+  try {
+    r = await unpackRound(m[1]);
+  } catch (_) {
+    alert('That round link looks broken. Ask for it to be sent again.');
+    return;
+  }
+  ui.tab = 'history';
+  ui.histMode = 'rounds';
+  if (db.history.some((x) => x.id === r.id)) {
+    render();
+    openRoundDetail(r.id);
+    return;
+  }
+  const who = r.players.map((p) => p.name).join(', ');
+  if (!confirm(`Add this round to your history?\n\n${r.course.name}, ${fmtDate(r.date)}\n${who}`)) { render(); return; }
+  db.history.push(r);
+  save('history');
+  render();
+  openRoundDetail(r.id);
+}
+
 /* ---------- Players ---------- */
 
 function renderPlayers() {
@@ -994,6 +1087,7 @@ const actions = {
   // history
   'hist-mode': (d) => { ui.histMode = d.v; render(); },
   'round-detail': (d) => openRoundDetail(d.id),
+  'share-round': (d) => shareRound(d.id),
   'delete-round': (d) => {
     if (!confirm('Delete this round from your history? This cannot be undone.')) return;
     db.history = db.history.filter((r) => r.id !== d.id);
@@ -1155,3 +1249,5 @@ if ('serviceWorker' in navigator) {
 migrateLegacy();
 seedPresets();
 render();
+importFromLink();
+window.addEventListener('hashchange', importFromLink);
